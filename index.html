@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VIP Coffee Shop Room — Interactive 3D Walkthrough (4.0m × 4.0m × 3.2m)</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- WebGL 3D Viewport -->
+  <div id="canvas-container" aria-label="Interactive 3D VIP Coffee Shop Room"></div>
+
+  <!-- Initial Subtle Loader -->
+  <div id="loading-overlay">
+    <div class="loader-card glass">
+      <div class="loader-spinner"></div>
+      <div class="loader-text">Loading VIP Coffee Room 3D…</div>
+    </div>
+  </div>
+
+  <!-- 2D Projected 3D Interactive Hotspots -->
+  <div id="hotspot-layer" aria-label="Interactive room hotspots"></div>
+
+  <!-- Hotspot Detail Popover -->
+  <aside id="hotspot-popover" class="glass" role="dialog" aria-live="polite">
+    <div class="popover-header">
+      <div>
+        <p id="popover-subtitle" class="popover-subtitle"></p>
+        <h3 id="popover-title" class="popover-title"></h3>
+      </div>
+      <button id="popover-close" class="icon-btn" type="button" aria-label="Close detail">✕</button>
+    </div>
+    <p id="popover-desc" class="popover-desc"></p>
+  </aside>
+
+  <!-- Top Bar: Brand Badge + View Mode Segmented Control + Drawer Button -->
+  <header class="top-bar">
+    <div class="brand-pill glass">
+      <span class="brand-dot"></span>
+      <div class="brand-meta">
+        <h1>VIP Coffee Room</h1>
+        <span>4.0m × 4.0m × 3.2m • Mowilex Retro Grey E092</span>
+      </div>
+    </div>
+
+    <div class="segmented-control glass" role="tablist" aria-label="View Mode">
+      <button class="seg-btn active" type="button" data-view-mode="inside">Inside 360° View</button>
+      <button class="seg-btn" type="button" data-view-mode="cutaway">Cutaway / Dollhouse</button>
+    </div>
+
+    <button id="drawer-toggle-btn" class="action-pill glass" type="button" aria-label="Open Room Controls">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="4" y1="6" x2="20" y2="6" />
+        <circle cx="9" cy="6" r="2" fill="currentColor" />
+        <line x1="4" y1="12" x2="20" y2="12" />
+        <circle cx="15" cy="12" r="2" fill="currentColor" />
+        <line x1="4" y1="18" x2="20" y2="18" />
+        <circle cx="11" cy="18" r="2" fill="currentColor" />
+      </svg>
+      <span>Controls</span>
+    </button>
+  </header>
+
+  <!-- Floating Bottom Pill: Camera Presets -->
+  <nav class="bottom-pill glass" aria-label="Camera Presets">
+    <button class="preset-btn active" type="button" data-preset="free">360° Free</button>
+    <button class="preset-btn" type="button" data-preset="entrance">Entrance</button>
+    <button class="preset-btn" type="button" data-preset="top">Top Plan</button>
+    <button class="preset-btn" type="button" data-preset="lounge">Lounge &amp; TV</button>
+    <button class="preset-btn" type="button" data-preset="dollhouse">Dollhouse</button>
+  </nav>
+
+  <!-- Apple-Style Glassmorphic Side Drawer -->
+  <aside id="side-drawer" class="side-drawer glass" aria-label="Room Environment Settings">
+    <div class="drawer-header">
+      <div>
+        <h2>Room Controls</h2>
+        <p>Lighting, Fixtures &amp; Overlays</p>
+      </div>
+      <button id="drawer-close-btn" class="icon-btn" type="button" aria-label="Close Controls">✕</button>
+    </div>
+
+    <div class="drawer-section">
+      <label class="section-label">Lighting Mood</label>
+      <div class="mood-switch">
+        <button class="mood-btn active" type="button" data-mood="daylight">☀ Daylight</button>
+        <button class="mood-btn" type="button" data-mood="evening">☾ Evening Mood</button>
+      </div>
+    </div>
+
+    <div class="drawer-section">
+      <label class="section-label">Interior Fixtures</label>
+
+      <div class="toggle-row">
+        <div>
+          <span class="toggle-title">65" Smart TV</span>
+          <span class="toggle-sub">Lounge display &amp; ambient glow</span>
+        </div>
+        <label class="apple-switch">
+          <input id="toggle-tv" type="checkbox" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <span class="toggle-title">Shelf LEDs (2800K)</span>
+          <span class="toggle-sub">4 walnut floating shelf strips</span>
+        </div>
+        <label class="apple-switch">
+          <input id="toggle-shelf-leds" type="checkbox" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="drawer-section">
+      <label class="section-label">Visual Overlays</label>
+
+      <div class="toggle-row">
+        <div>
+          <span class="toggle-title">Interactive Hotspots</span>
+          <span class="toggle-sub">5 clickable interior points</span>
+        </div>
+        <label class="apple-switch">
+          <input id="toggle-hotspots" type="checkbox" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <span class="toggle-title">Room Measurements</span>
+          <span class="toggle-sub">4.0m × 4.0m × 3.2m guides</span>
+        </div>
+        <label class="apple-switch">
+          <input id="toggle-measurements" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="drawer-footer">
+      <p class="controls-hint">
+        <strong>Orbit:</strong> Left Drag &nbsp;•&nbsp; <strong>Zoom:</strong> Scroll<br />
+        <strong>Walk:</strong> WASD / Arrow Keys
+      </p>
+    </div>
+  </aside>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
