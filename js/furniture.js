@@ -462,9 +462,13 @@ export function buildFurniture(scene, room) {
   grinderHopper.position.set(0.46, 1.045, -0.04);
   credenzaGroup.add(grinderBase, grinderHopper);
 
-  furnitureGroup.add(credenzaGroup);
+  // Group Credenza + 4 Floating Shelves together as a movable Cabinet/Shelf Unit
+  const cabinetShelfGroup = new THREE.Group();
+  cabinetShelfGroup.name = 'CabinetShelfUnit';
+  cabinetShelfGroup.add(credenzaGroup);
+  furnitureGroup.add(cabinetShelfGroup);
 
-  // 4 Floating Walnut Shelves with Under-Shelf 2800K LED Strips (parented to North wall)
+  // 4 Floating Walnut Shelves with Under-Shelf 2800K LED Strips
   const shelfGroup = new THREE.Group();
   shelfGroup.name = 'CoffeeShelves';
 
@@ -664,7 +668,7 @@ export function buildFurniture(scene, room) {
   credenzaGroup.add(createV60Set(-0.36, 0.802, 0.02));
   credenzaGroup.add(createGooseneckKettle(-0.08, 0.78, 0.02, 0.5));
 
-  room.wallGroups.north.add(shelfGroup);
+  cabinetShelfGroup.add(shelfGroup);
 
   // =========================================================================
   // 4. EAST WALL: 65" SMART TV (Tilted Slightly Downward Facing Sofa)
@@ -725,9 +729,44 @@ export function buildFurniture(scene, room) {
   tvGroup.position.set(halfW - 0.082, 1.56, -0.18);
   room.wallGroups.east.add(tvGroup);
 
+  // =========================================================================
+  // 5. Register Movable Furniture Sets (Floor X-Z Dragging + Boundary Clamping)
+  // =========================================================================
+  const movableGroups = [];
+
+  function registerMovable(group, id, label) {
+    group.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(group);
+    group.userData.movable = true;
+    group.userData.movableId = id;
+    group.userData.movableLabel = label;
+    group.userData.initialPosition = group.position.clone();
+    group.userData.localBounds = {
+      minX: box.min.x - group.position.x,
+      maxX: box.max.x - group.position.x,
+      minZ: box.min.z - group.position.z,
+      maxZ: box.max.z - group.position.z,
+    };
+    movableGroups.push(group);
+  }
+
+  registerMovable(sofaGroup, 'l-sofa', 'L-Shaped Leather Sofa');
+  registerMovable(coffeeTableGroup, 'coffee-table', 'Round Marble Coffee Table');
+  registerMovable(diningGroup, 'dining-table', 'Dining Table & 4 Chairs');
+  registerMovable(cabinetShelfGroup, 'coffee-shelf', 'Walnut Cabinet & Shelf Unit');
+
+  function resetFurniturePositions() {
+    movableGroups.forEach((group) => {
+      group.position.copy(group.userData.initialPosition);
+    });
+  }
+
   return {
     furnitureGroup,
     shelfGroup,
+    cabinetShelfGroup,
+    movableGroups,
+    resetFurniturePositions,
     tvScreen,
     materials: {
       shelfLedMat,

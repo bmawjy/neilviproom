@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { buildRoom } from './room.js';
+import { buildRoom, ROOM_W, ROOM_D, ROOM_H } from './room.js';
 import { buildFurniture } from './furniture.js';
 import { setupLighting } from './lighting.js';
 
 // =========================================================================
-// 1. Renderer, Scene, Camera & OrbitControls
+// 1. Renderer, Scene, Camera & OrbitControls (Full 360° Upward Look)
 // =========================================================================
 const canvasContainer = document.getElementById('canvas-container');
 
@@ -26,7 +26,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x16171a);
 
 const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.05, 60);
-camera.position.set(1.3, 1.55, 1.45);
+camera.position.set(1.25, 1.5, 1.38);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -34,10 +34,12 @@ controls.dampingFactor = 0.06;
 controls.rotateSpeed = 0.72;
 controls.zoomSpeed = 0.85;
 controls.panSpeed = 0.65;
-controls.minDistance = 0.45;
+controls.minDistance = 0.35;
 controls.maxDistance = 12.0;
-controls.maxPolarAngle = Math.PI * 0.495;
-controls.target.set(-0.35, 1.15, -0.35);
+// Allow full 360° vertical tilt so users can look all the way up at the recessed drop ceiling
+controls.minPolarAngle = 0.05;
+controls.maxPolarAngle = Math.PI - 0.05;
+controls.target.set(-0.25, 1.35, -0.25);
 controls.update();
 
 // =========================================================================
@@ -48,23 +50,36 @@ const furniture = buildFurniture(scene, room);
 const lighting = setupLighting(scene, renderer, room, furniture);
 
 // =========================================================================
-// 3. View Mode State: "inside" (360° Free) vs "cutaway" (Dollhouse)
+// 3. Smart Dollhouse Cutaway (Auto-hide only when outside room bounds)
 // =========================================================================
 let viewMode = 'inside'; // 'inside' | 'cutaway'
-let forceHideCeiling = false;
 
 const _tempVec = new THREE.Vector3();
+const halfW = ROOM_W / 2;
+const halfD = ROOM_D / 2;
+
+function isCameraInsideRoom() {
+  return (
+    Math.abs(camera.position.x) < halfW + 0.04 &&
+    Math.abs(camera.position.z) < halfD + 0.04 &&
+    camera.position.y > -0.25 &&
+    camera.position.y < ROOM_H - 0.02
+  );
+}
 
 function updateCutawayVisibility() {
-  if (viewMode === 'inside') {
+  const inside = isCameraInsideRoom();
+
+  // Immediately show full ceiling & all 4 walls whenever the camera is inside the 4m x 4m room
+  if (inside) {
     Object.values(room.wallGroups).forEach((g) => {
       g.visible = true;
     });
-    room.ceilingGroup.visible = !forceHideCeiling;
+    room.ceilingGroup.visible = true;
     return;
   }
 
-  // Cutaway / Dollhouse Mode: hide any wall whose outward normal faces the camera
+  // Camera is outside the room bounds -> smart dollhouse cutaway hides obstructing walls & ceiling
   Object.values(room.wallGroups).forEach((wallGroup) => {
     const { outwardNormal, center } = wallGroup.userData;
     _tempVec.subVectors(camera.position, center);
@@ -72,8 +87,7 @@ function updateCutawayVisibility() {
     wallGroup.visible = dot <= 0.08;
   });
 
-  // Automatically hide ceiling in cutaway/dollhouse when looking from above or outside
-  room.ceilingGroup.visible = !forceHideCeiling && camera.position.y < 2.7;
+  room.ceilingGroup.visible = false;
 }
 
 // =========================================================================
@@ -83,35 +97,30 @@ const CAMERA_PRESETS = {
   free: {
     label: '360° Free',
     mode: 'inside',
-    hideCeiling: false,
-    pos: new THREE.Vector3(1.28, 1.54, 1.42),
-    target: new THREE.Vector3(-0.38, 1.15, -0.32),
+    pos: new THREE.Vector3(1.25, 1.5, 1.38),
+    target: new THREE.Vector3(-0.25, 1.35, -0.25),
   },
   entrance: {
     label: 'Entrance',
     mode: 'inside',
-    hideCeiling: false,
-    pos: new THREE.Vector3(1.58, 1.52, 1.38),
-    target: new THREE.Vector3(-0.72, 1.18, -0.45),
+    pos: new THREE.Vector3(1.56, 1.5, 1.36),
+    target: new THREE.Vector3(-0.68, 1.24, -0.42),
   },
   top: {
     label: 'Top Plan',
     mode: 'cutaway',
-    hideCeiling: true,
     pos: new THREE.Vector3(0.0, 5.75, 0.02),
     target: new THREE.Vector3(0.0, 0.0, 0.0),
   },
   lounge: {
     label: 'Lounge & TV',
     mode: 'inside',
-    hideCeiling: false,
-    pos: new THREE.Vector3(-1.25, 1.12, 1.28),
-    target: new THREE.Vector3(1.52, 1.38, -0.22),
+    pos: new THREE.Vector3(-1.22, 1.15, 1.26),
+    target: new THREE.Vector3(1.48, 1.38, -0.22),
   },
   dollhouse: {
     label: 'Dollhouse',
     mode: 'cutaway',
-    hideCeiling: true,
     pos: new THREE.Vector3(4.35, 3.55, 4.35),
     target: new THREE.Vector3(0.0, 1.0, 0.0),
   },
@@ -137,9 +146,7 @@ controls.addEventListener('start', () => {
 
 function setViewMode(mode, { animateIfNeeded = false } = {}) {
   viewMode = mode;
-  forceHideCeiling = mode === 'cutaway';
 
-  // Update segmented control UI
   document.querySelectorAll('[data-view-mode]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.viewMode === mode);
   });
@@ -158,7 +165,6 @@ function applyPreset(presetKey) {
   if (!preset) return;
 
   viewMode = preset.mode;
-  forceHideCeiling = preset.hideCeiling;
 
   document.querySelectorAll('[data-view-mode]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.viewMode === preset.mode);
@@ -171,7 +177,7 @@ function applyPreset(presetKey) {
 }
 
 // =========================================================================
-// 5. Interactive 3D Hotspots
+// 5. Interactive 3D Hotspots (Tracks Movable Furniture Dynamically)
 // =========================================================================
 const HOTSPOTS = [
   {
@@ -180,26 +186,31 @@ const HOTSPOTS = [
     subtitle: 'West Wall Ventilation & Daylight',
     description:
       '1 unit Split A/C putih di kanan atas dan 2 exhaust fan kotak matte black berdampingan tepat di atas jendela kaca frosted daylight berbingkai hitam (#1A1A1A).',
+    basePosition: new THREE.Vector3(-1.76, 2.66, -0.35),
     position: new THREE.Vector3(-1.76, 2.66, -0.35),
     camPos: new THREE.Vector3(0.45, 2.05, 0.05),
     camTarget: new THREE.Vector3(-1.85, 2.35, -0.4),
   },
   {
     id: 'l-sofa',
+    movableId: 'l-sofa',
     title: 'L-Sofa',
     subtitle: 'Front-Left Lounge Zone',
     description:
       'Sofa sectional L-shape kulit cokelat tua (#4A3528) di atas karpet mottled taupe & charcoal, dipadukan meja kopi bulat marmer hitam berurat dengan base silinder walnut.',
+    basePosition: new THREE.Vector3(-1.05, 0.72, 1.05),
     position: new THREE.Vector3(-1.05, 0.72, 1.05),
     camPos: new THREE.Vector3(0.65, 1.38, -0.18),
     camTarget: new THREE.Vector3(-0.95, 0.55, 0.95),
   },
   {
     id: 'coffee-shelf',
+    movableId: 'coffee-shelf',
     title: 'Coffee Shelf',
     subtitle: 'Back-Right Pour-Over Display',
     description:
       'Credenza walnut + 4 rak melayang walnut dengan LED strip 2800K di bawah tiap rak berisi V60, gooseneck kettle, canister, French press, buku, dan frame foto di depan panel HPL walnut wood slat.',
+    basePosition: new THREE.Vector3(1.08, 1.78, -1.68),
     position: new THREE.Vector3(1.08, 1.78, -1.68),
     camPos: new THREE.Vector3(0.75, 1.68, 0.25),
     camTarget: new THREE.Vector3(1.08, 1.55, -1.78),
@@ -210,16 +221,19 @@ const HOTSPOTS = [
     subtitle: 'East Wall Entertainment & Fluted Door',
     description:
       'Smart TV 65 inci miring sedikit ke bawah menghadap sofa lounge, berdampingan dengan pintu tinggi berbingkai hitam (#222222) dan kaca fluted/reeded vertikal.',
+    basePosition: new THREE.Vector3(1.82, 1.56, -0.18),
     position: new THREE.Vector3(1.82, 1.56, -0.18),
     camPos: new THREE.Vector3(-0.35, 1.48, 0.35),
     camTarget: new THREE.Vector3(1.88, 1.52, -0.18),
   },
   {
     id: 'dining-table',
+    movableId: 'dining-table',
     title: 'Dining Table',
     subtitle: 'Back-Left Dining Zone',
     description:
       'Meja makan kayu walnut persegi panjang (1.4m × 0.8m) dengan 4 kursi dining upholstered fabric beige-grey (2 kiri, 2 kanan) di bawah sorotan track lighting matte black.',
+    basePosition: new THREE.Vector3(-0.96, 0.96, -1.12),
     position: new THREE.Vector3(-0.96, 0.96, -1.12),
     camPos: new THREE.Vector3(0.78, 1.62, 0.15),
     camTarget: new THREE.Vector3(-0.96, 0.78, -1.12),
@@ -234,6 +248,17 @@ const popoverSubtitle = document.getElementById('popover-subtitle');
 const popoverDesc = document.getElementById('popover-desc');
 const popoverClose = document.getElementById('popover-close');
 
+function syncMovableHotspots() {
+  for (const hs of HOTSPOTS) {
+    if (!hs.movableId) continue;
+    const grp = furniture.movableGroups.find((g) => g.userData.movableId === hs.movableId);
+    if (!grp) continue;
+    const dx = grp.position.x - grp.userData.initialPosition.x;
+    const dz = grp.position.z - grp.userData.initialPosition.z;
+    hs.position.set(hs.basePosition.x + dx, hs.basePosition.y, hs.basePosition.z + dz);
+  }
+}
+
 const hotspotElements = HOTSPOTS.map((hs) => {
   const btn = document.createElement('button');
   btn.className = 'hotspot-pin';
@@ -242,11 +267,10 @@ const hotspotElements = HOTSPOTS.map((hs) => {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     viewMode = 'inside';
-    forceHideCeiling = false;
     document.querySelectorAll('[data-view-mode]').forEach((b) => {
       b.classList.toggle('active', b.dataset.viewMode === 'inside');
     });
-    animateCameraTo(hs.camPos, hs.camTarget, 900);
+    animateCameraTo(hs.camPos, hs.position, 900);
     showHotspotPopover(hs);
   });
   hotspotLayer.appendChild(btn);
@@ -265,9 +289,6 @@ function hideHotspotPopover() {
 }
 
 popoverClose.addEventListener('click', hideHotspotPopover);
-renderer.domElement.addEventListener('pointerdown', () => {
-  hideHotspotPopover();
-});
 
 const _projVec = new THREE.Vector3();
 
@@ -283,7 +304,6 @@ function updateHotspotsProjection() {
 
   for (const { hs, el } of hotspotElements) {
     _projVec.copy(hs.position).project(camera);
-    // Check if point is in front of camera
     const isVisible = _projVec.z >= -1 && _projVec.z <= 1;
     if (!isVisible) {
       el.style.opacity = '0';
@@ -299,7 +319,219 @@ function updateHotspotsProjection() {
 }
 
 // =========================================================================
-// 6. WASD / Arrow Keys Smooth Walk Navigation
+// 6. Movable Furniture Floor Dragging (X-Z Plane + 4.0m x 4.0m Clamping)
+// =========================================================================
+let interactionMode = 'orbit'; // 'orbit' | 'move'
+let draggedGroup = null;
+let hoveredGroup = null;
+let activePointerId = null;
+
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
+const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const planeHitPoint = new THREE.Vector3();
+const dragOffset = new THREE.Vector3();
+
+// Subtle floor selection footprint rectangle for hovered/dragged furniture
+const footprintGeo = new THREE.BufferGeometry();
+footprintGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
+const footprintMat = new THREE.LineBasicMaterial({
+  color: 0xffd29d,
+  transparent: true,
+  opacity: 0.92,
+});
+const selectionFootprint = new THREE.LineLoop(footprintGeo, footprintMat);
+selectionFootprint.visible = false;
+selectionFootprint.renderOrder = 20;
+scene.add(selectionFootprint);
+
+function updateSelectionFootprint(group) {
+  if (!group) {
+    selectionFootprint.visible = false;
+    return;
+  }
+  const { minX, maxX, minZ, maxZ } = group.userData.localBounds;
+  const pad = 0.04;
+  const x0 = group.position.x + minX - pad;
+  const x1 = group.position.x + maxX + pad;
+  const z0 = group.position.z + minZ - pad;
+  const z1 = group.position.z + maxZ + pad;
+  const y = 0.022;
+
+  const pos = selectionFootprint.geometry.attributes.position;
+  pos.setXYZ(0, x0, y, z0);
+  pos.setXYZ(1, x1, y, z0);
+  pos.setXYZ(2, x1, y, z1);
+  pos.setXYZ(3, x0, y, z1);
+  pos.needsUpdate = true;
+  selectionFootprint.visible = true;
+}
+
+const dragStatusPill = document.getElementById('drag-status-pill');
+const dragStatusText = document.getElementById('drag-status-text');
+let statusToastTimer = null;
+
+function showStatusPill(text, autoHideMs = 0) {
+  if (statusToastTimer) {
+    clearTimeout(statusToastTimer);
+    statusToastTimer = null;
+  }
+  dragStatusText.textContent = text;
+  dragStatusPill.classList.add('visible');
+  if (autoHideMs > 0) {
+    statusToastTimer = setTimeout(() => {
+      if (interactionMode === 'move') {
+        dragStatusText.textContent = 'Move Mode: Drag any furniture across the floor';
+      } else {
+        dragStatusPill.classList.remove('visible');
+      }
+    }, autoHideMs);
+  }
+}
+
+function setInteractionMode(mode) {
+  interactionMode = mode;
+  document.querySelectorAll('[data-interaction-mode]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.interactionMode === mode);
+  });
+
+  if (mode === 'move') {
+    showStatusPill('Move Mode: Drag any furniture across the floor');
+    renderer.domElement.style.cursor = 'default';
+  } else {
+    draggedGroup = null;
+    hoveredGroup = null;
+    controls.enabled = true;
+    updateSelectionFootprint(null);
+    dragStatusPill.classList.remove('visible');
+    renderer.domElement.style.cursor = 'default';
+  }
+}
+
+function getPointerNDC(event) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointerNDC.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  pointerNDC.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+}
+
+function findMovableAncestor(obj) {
+  let curr = obj;
+  while (curr) {
+    if (curr.userData && curr.userData.movable) return curr;
+    curr = curr.parent;
+  }
+  return null;
+}
+
+function raycastMovableFurniture(event) {
+  getPointerNDC(event);
+  raycaster.setFromCamera(pointerNDC, camera);
+  const hits = raycaster.intersectObjects(furniture.movableGroups, true);
+  if (hits.length === 0) return null;
+  return findMovableAncestor(hits[0].object);
+}
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  hideHotspotPopover();
+  if (interactionMode !== 'move' || e.button !== 0) return;
+
+  const hitGroup = raycastMovableFurniture(e);
+  if (!hitGroup) return;
+
+  if (raycaster.ray.intersectPlane(floorPlane, planeHitPoint)) {
+    draggedGroup = hitGroup;
+    hoveredGroup = hitGroup;
+    activePointerId = e.pointerId;
+    activeTransition = null;
+    controls.enabled = false; // Pause OrbitControls while dragging furniture
+
+    dragOffset.set(
+      draggedGroup.position.x - planeHitPoint.x,
+      0,
+      draggedGroup.position.z - planeHitPoint.z
+    );
+
+    renderer.domElement.setPointerCapture(e.pointerId);
+    renderer.domElement.style.cursor = 'grabbing';
+    updateSelectionFootprint(draggedGroup);
+    showStatusPill(`Moving: ${draggedGroup.userData.movableLabel}`);
+  }
+});
+
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (interactionMode !== 'move') return;
+
+  if (draggedGroup) {
+    getPointerNDC(e);
+    raycaster.setFromCamera(pointerNDC, camera);
+    if (raycaster.ray.intersectPlane(floorPlane, planeHitPoint)) {
+      const rawX = planeHitPoint.x + dragOffset.x;
+      const rawZ = planeHitPoint.z + dragOffset.z;
+
+      // Clamp furniture bounding box inside the 4.0m x 4.0m room walls without clipping
+      const wallMargin = 0.04;
+      const boundX = halfW - wallMargin;
+      const boundZ = halfD - wallMargin;
+      const { minX, maxX, minZ, maxZ } = draggedGroup.userData.localBounds;
+
+      const clampedX = THREE.MathUtils.clamp(rawX, -boundX - minX, boundX - maxX);
+      const clampedZ = THREE.MathUtils.clamp(rawZ, -boundZ - minZ, boundZ - maxZ);
+
+      // Lock Y on the floor surface
+      draggedGroup.position.set(clampedX, draggedGroup.userData.initialPosition.y, clampedZ);
+      updateSelectionFootprint(draggedGroup);
+
+      // Keep 2800K shelf light aligned when cabinet/shelf unit is moved
+      if (draggedGroup === furniture.cabinetShelfGroup) {
+        const dx = draggedGroup.position.x - draggedGroup.userData.initialPosition.x;
+        const dz = draggedGroup.position.z - draggedGroup.userData.initialPosition.z;
+        lighting.updateShelfLightOffset(dx, dz);
+      }
+
+      syncMovableHotspots();
+    }
+    return;
+  }
+
+  // Hover highlight feedback when in Move Furniture mode
+  const hitGroup = raycastMovableFurniture(e);
+  hoveredGroup = hitGroup;
+  if (hitGroup) {
+    renderer.domElement.style.cursor = 'grab';
+    updateSelectionFootprint(hitGroup);
+  } else {
+    renderer.domElement.style.cursor = 'default';
+    updateSelectionFootprint(null);
+  }
+});
+
+function endFurnitureDrag(e) {
+  if (!draggedGroup) return;
+  if (activePointerId !== null && renderer.domElement.hasPointerCapture(activePointerId)) {
+    renderer.domElement.releasePointerCapture(activePointerId);
+  }
+  draggedGroup = null;
+  activePointerId = null;
+  controls.enabled = true; // Re-enable OrbitControls immediately on pointer release
+  renderer.domElement.style.cursor = hoveredGroup ? 'grab' : 'default';
+  if (interactionMode === 'move') {
+    showStatusPill('Move Mode: Drag any furniture across the floor');
+  }
+}
+
+renderer.domElement.addEventListener('pointerup', endFurnitureDrag);
+renderer.domElement.addEventListener('pointercancel', endFurnitureDrag);
+
+function handleResetFurniture() {
+  furniture.resetFurniturePositions();
+  lighting.updateShelfLightOffset(0, 0);
+  syncMovableHotspots();
+  updateSelectionFootprint(hoveredGroup);
+  showStatusPill('Furniture positions restored', 2000);
+}
+
+// =========================================================================
+// 7. WASD / Arrow Keys Smooth Walk Navigation
 // =========================================================================
 const keysPressed = new Set();
 window.addEventListener('keydown', (e) => {
@@ -339,17 +571,17 @@ function updateKeyboardNavigation(dt) {
     camera.position.add(_moveDelta);
     controls.target.add(_moveDelta);
 
-    // Keep camera inside comfortable bounds when in Inside 360° View
+    // Keep camera inside comfortable bounds when walking in Inside 360° View
     if (viewMode === 'inside') {
       camera.position.x = THREE.MathUtils.clamp(camera.position.x, -1.78, 1.78);
       camera.position.z = THREE.MathUtils.clamp(camera.position.z, -1.78, 1.78);
-      camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.35, 2.82);
+      camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.25, 2.85);
     }
   }
 }
 
 // =========================================================================
-// 7. Apple-Style Glassmorphic UI Bindings
+// 8. Apple-Style Glassmorphic UI Bindings
 // =========================================================================
 // View Mode Toggle (Inside 360° vs Cutaway / Dollhouse)
 document.querySelectorAll('[data-view-mode]').forEach((btn) => {
@@ -357,6 +589,16 @@ document.querySelectorAll('[data-view-mode]').forEach((btn) => {
     setViewMode(btn.dataset.viewMode, { animateIfNeeded: true });
   });
 });
+
+// Interaction Mode Toggle (Orbit Camera vs Move Furniture)
+document.querySelectorAll('[data-interaction-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    setInteractionMode(btn.dataset.interactionMode);
+  });
+});
+
+// Reset Furniture Button
+document.getElementById('reset-furniture-btn').addEventListener('click', handleResetFurniture);
 
 // Floating Bottom Pill Camera Presets
 document.querySelectorAll('[data-preset]').forEach((btn) => {
@@ -412,7 +654,7 @@ document.getElementById('toggle-measurements').addEventListener('change', (e) =>
 });
 
 // =========================================================================
-// 8. Resize & Main Render Loop
+// 9. Resize & Main Render Loop
 // =========================================================================
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;

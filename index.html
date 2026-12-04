@@ -69,14 +69,31 @@
     </button>
   </header>
 
-  <!-- Floating Bottom Pill: Camera Presets -->
-  <nav class="bottom-pill glass" aria-label="Camera Presets">
-    <button class="preset-btn active" type="button" data-preset="free">360° Free</button>
-    <button class="preset-btn" type="button" data-preset="entrance">Entrance</button>
-    <button class="preset-btn" type="button" data-preset="top">Top Plan</button>
-    <button class="preset-btn" type="button" data-preset="lounge">Lounge &amp; TV</button>
-    <button class="preset-btn" type="button" data-preset="dollhouse">Dollhouse</button>
-  </nav>
+  <!-- Drag / Move Furniture Status Pill -->
+  <div id="drag-status-pill" class="drag-status-pill glass" aria-live="polite">
+    <span class="drag-status-dot"></span>
+    <span id="drag-status-text">Move Mode: Drag any furniture across the floor</span>
+  </div>
+
+  <!-- Floating Bottom Dock: Interaction Mode + Reset + Camera Presets -->
+  <div class="bottom-dock">
+    <div class="interaction-bar glass" role="group" aria-label="Interaction Mode">
+      <button class="mode-btn active" type="button" data-interaction-mode="orbit">Orbit Camera</button>
+      <button class="mode-btn" type="button" data-interaction-mode="move">Move Furniture</button>
+      <span class="bar-divider" aria-hidden="true"></span>
+      <button id="reset-furniture-btn" class="reset-btn" type="button" title="Restore initial furniture positions">
+        ↺ Reset Furniture
+      </button>
+    </div>
+
+    <nav class="bottom-pill glass" aria-label="Camera Presets">
+      <button class="preset-btn active" type="button" data-preset="free">360° Free</button>
+      <button class="preset-btn" type="button" data-preset="entrance">Entrance</button>
+      <button class="preset-btn" type="button" data-preset="top">Top Plan</button>
+      <button class="preset-btn" type="button" data-preset="lounge">Lounge &amp; TV</button>
+      <button class="preset-btn" type="button" data-preset="dollhouse">Dollhouse</button>
+    </nav>
+  </div>
 
   <!-- Apple-Style Glassmorphic Side Drawer -->
   <aside id="side-drawer" class="side-drawer glass" aria-label="Room Environment Settings">

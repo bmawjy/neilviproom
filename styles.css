@@ -205,19 +205,125 @@ canvas {
   transform: scale(0.97);
 }
 
-/* Floating Bottom Pill Camera Presets */
-.bottom-pill {
+/* Drag / Move Furniture Status Pill */
+.drag-status-pill {
   position: fixed;
-  bottom: 22px;
+  top: 78px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.drag-status-pill.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.drag-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-warm);
+  box-shadow: 0 0 10px rgba(255, 210, 157, 0.85);
+}
+
+/* Floating Bottom Dock: Interaction Mode Bar + Camera Presets Pill */
+.bottom-dock {
+  position: fixed;
+  bottom: 18px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+}
+
+.interaction-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.mode-btn,
+.reset-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.mode-btn:hover,
+.reset-btn:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.mode-btn.active {
+  background: rgba(255, 255, 255, 0.17);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
+}
+
+.mode-btn.active[data-interaction-mode="move"] {
+  background: rgba(255, 210, 157, 0.22);
+  color: var(--accent-warm);
+  border: 1px solid rgba(255, 210, 157, 0.4);
+}
+
+.bar-divider {
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.14);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+.reset-btn {
+  color: rgba(255, 210, 157, 0.9);
+}
+
+.reset-btn:hover {
+  background: rgba(255, 210, 157, 0.14);
+  color: var(--accent-warm);
+}
+
+.reset-btn:active {
+  transform: scale(0.96);
+}
+
+/* Floating Bottom Pill Camera Presets */
+.bottom-pill {
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 5px;
   border-radius: var(--radius-pill);
-  max-width: calc(100vw - 24px);
+  max-width: 100%;
   overflow-x: auto;
 }
 
@@ -227,7 +333,7 @@ canvas {
   color: var(--text-secondary);
   font-size: 12.5px;
   font-weight: 500;
-  padding: 9px 16px;
+  padding: 8px 15px;
   border-radius: var(--radius-pill);
   cursor: pointer;
   white-space: nowrap;
@@ -295,7 +401,7 @@ canvas {
 /* Hotspot Detail Popover */
 #hotspot-popover {
   position: fixed;
-  bottom: 84px;
+  bottom: 128px;
   left: 50%;
   transform: translateX(-50%) translateY(14px);
   z-index: 25;
@@ -556,12 +662,23 @@ canvas {
     font-size: 12px;
   }
 
-  .bottom-pill {
-    bottom: 14px;
+  .drag-status-pill {
+    top: 118px;
+  }
+
+  .bottom-dock {
+    bottom: 12px;
+    gap: 6px;
+  }
+
+  .mode-btn,
+  .reset-btn {
+    padding: 6px 10px;
+    font-size: 11.5px;
   }
 
   .preset-btn {
-    padding: 8px 12px;
-    font-size: 12px;
+    padding: 7px 11px;
+    font-size: 11.5px;
   }
 }

@@ -48,6 +48,7 @@ export function buildRoom(scene) {
     bumpScale: 0.003,
     roughness: 0.88,
     metalness: 0.02,
+    side: THREE.DoubleSide,
   });
 
   const marbleTex = createBlackMarbleTextures({ repeatX: 2, repeatY: 2, includeGrout: true });
@@ -441,6 +442,7 @@ export function buildRoom(scene) {
     emissive: new THREE.Color(0xffd29d),
     emissiveIntensity: 2.8,
     roughness: 0.2,
+    side: THREE.DoubleSide,
   });
 
   const coveSpan = ROOM_W - soffitW * 2;
@@ -463,6 +465,7 @@ export function buildRoom(scene) {
     emissive: new THREE.Color(0xffd29d),
     emissiveIntensity: 3.0,
     roughness: 0.15,
+    side: THREE.DoubleSide,
   });
 
   function createDownlight(x, z) {
@@ -490,6 +493,7 @@ export function buildRoom(scene) {
     emissive: new THREE.Color(0xffd29d),
     emissiveIntensity: 3.4,
     roughness: 0.2,
+    side: THREE.DoubleSide,
   });
 
   const spotConfigs = [

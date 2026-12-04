@@ -194,5 +194,10 @@ export function setupLighting(scene, renderer, room, furniture) {
       state.shelfLedsOn = on;
       applyLightingState();
     },
+    updateShelfLightOffset(dx, dz) {
+      shelfAreaLight.position.set(1.08 + dx, 1.75, -1.76 + dz);
+      shelfAreaLight.lookAt(1.08 + dx, 1.3, -1.2 + dz);
+      shelfWarmPoint.position.set(1.08 + dx, 1.45, -1.55 + dz);
+    },
   };
 }
